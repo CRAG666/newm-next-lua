@@ -19,6 +19,9 @@ struct state {
     size_t refs;
 };
 
+static struct state* current; // For eval
+static const char config_key; // Of the registry: Where the file defines its variables
+
 struct function {
     struct state* state;
     int ref;
@@ -43,20 +46,56 @@ static int add_traceback(lua_State* L){
 }
 
 /*
- * Functions of the configuration
+ * Functions of the configuration. Each one is a coroutine: newm.sleep and newm.exec leave it, and continue later on
  */
+static char* take_error(lua_State* L, lua_State* thread){
+    lua_xmove(thread, L, 1);
+    luaL_traceback(L, thread, luaL_tolstring(L, -1, NULL), 0);
+    char* error = strdup(lua_tostring(L, -1));
+    lua_pop(L, 3);
+    return error;
+}
+
+/* The function and its arguments are at the top of the stack */
+static struct newm_value* run(lua_State* L, int argc, char** error){
+    lua_State* thread = lua_newthread(L);
+    lua_insert(L, -argc - 2);
+    luaL_checkstack(thread, argc + 1, NULL);
+    lua_xmove(L, thread, argc + 1);
+    int results = 0, status = lua_resume(thread, L, argc, &results);
+    struct newm_value* value = NULL;
+    if(status == LUA_OK && results) value = to_value(thread, -results, 0);
+    else if(status != LUA_OK && status != LUA_YIELD) *error = take_error(L, thread);
+    lua_pop(L, 1);
+    return value;
+}
+
+static void report_error(char* error){
+    if(error) fprintf(stderr, "Config: %s\n", error);
+    free(error);
+}
+
+static int resume(lua_State* L){
+    lua_State* thread = lua_tothread(L, lua_upvalueindex(1));
+    int argc = lua_gettop(L), results;
+    luaL_checkstack(thread, argc, NULL);
+    lua_xmove(L, thread, argc);
+    int status = lua_resume(thread, L, argc, &results);
+    if(status != LUA_OK && status != LUA_YIELD) report_error(take_error(L, thread));
+    return 0;
+}
+
 static struct newm_value* call_function(void* data, size_t argc, struct newm_value* const* argv){
     const struct function* function = data;
     lua_State* L = function->state->lua;
     int top = lua_gettop(L);
     if(!lua_checkstack(L, argc + LUA_MINSTACK)) return NULL;
 
-    lua_pushcfunction(L, add_traceback);
     lua_rawgeti(L, LUA_REGISTRYINDEX, function->ref);
     for(size_t i=0; i<argc; i++) push_value(L, argv[i]);
-    struct newm_value* result = NULL;
-    if(lua_pcall(L, argc, 1, top + 1) == LUA_OK) result = to_value(L, -1, 0);
-    else fprintf(stderr, "Config: %s\n", lua_tostring(L, -1));
+    char* error = NULL;
+    struct newm_value* result = run(L, argc, &error);
+    report_error(error);
     lua_settop(L, top);
     return result;
 }
@@ -228,6 +267,24 @@ static int call_action(lua_State* L){
     return run_action(L, lua_tostring(L, lua_upvalueindex(1)), NULL, 1);
 }
 
+/* Continues with what the action gives to its function */
+static int wait_for(lua_State* L, const char* action){
+    if(!lua_isyieldable(L)) return luaL_error(L, "waiting is only possible in functions, e.g. a key binding or on_startup");
+    lua_settop(L, 1);
+    lua_pushthread(L);
+    lua_pushcclosure(L, resume, 1);
+    run_action(L, action, NULL, 1);
+    return lua_yield(L, 0);
+}
+
+static int sleep_for(lua_State* L){
+    return wait_for(L, "after");
+}
+
+static int exec(lua_State* L){
+    return lua_gettop(L) > 1 ? run_action(L, "exec", NULL, 1) : wait_for(L, "exec");
+}
+
 static int find_action(lua_State* L){
     const char* name = luaL_checkstring(L, 2);
     if(!newm_has_action(name)) return luaL_error(L, "there is no newm.%s", name);
@@ -305,6 +362,10 @@ static int load_config(lua_State* L){
     lua_setfield(L, -2, "backlight");
     lua_pushcfunction(L, new_wob);
     lua_setfield(L, -2, "wob");
+    lua_pushcfunction(L, sleep_for);
+    lua_setfield(L, -2, "sleep");
+    lua_pushcfunction(L, exec);
+    lua_setfield(L, -2, "exec");
     lua_createtable(L, 0, 1);
     lua_pushcfunction(L, find_action);
     lua_setfield(L, -2, "__index");
@@ -325,6 +386,8 @@ static int load_config(lua_State* L){
     lua_setmetatable(L, -2);
     lua_pushvalue(L, -1);
     lua_setupvalue(L, 2, 1);
+    lua_pushvalue(L, -1);
+    lua_rawsetp(L, LUA_REGISTRYINDEX, &config_key);
     lua_insert(L, 2);
     lua_call(L, 0, 1);
     if(!lua_istable(L, -1)) lua_settop(L, 2);
@@ -346,8 +409,31 @@ static struct newm_value* load(const char* path, char** error){
     if(lua_pcall(L, 1, 1, 1) == LUA_OK) config = to_value(L, -1, 0);
     else *error = strdup(lua_tostring(L, -1));
     lua_settop(L, 0);
-    unref_state(state);
+    if(config){
+        if(current) unref_state(current);
+        current = state;
+    }else{
+        unref_state(state);
+    }
     return config;
+}
+
+/* An expression or statements */
+static struct newm_value* eval(const char* code, char** error){
+    if(!current) return NULL;
+    lua_State* L = current->lua;
+    int top = lua_gettop(L);
+    lua_pushfstring(L, "return %s", code);
+    if(luaL_loadbuffer(L, lua_tostring(L, -1), lua_rawlen(L, -1), "=eval") != LUA_OK && luaL_loadbuffer(L, code, strlen(code), "=eval") != LUA_OK){
+        *error = strdup(lua_tostring(L, -1));
+        lua_settop(L, top);
+        return NULL;
+    }
+    lua_rawgetp(L, LUA_REGISTRYINDEX, &config_key);
+    lua_setupvalue(L, -2, 1);
+    struct newm_value* result = run(L, 0, error);
+    lua_settop(L, top);
+    return result;
 }
 
 int main(int argc, char** argv){
@@ -356,7 +442,10 @@ int main(int argc, char** argv){
         .extension = "lua",
         .default_config = DEFAULT_CONFIG,
         .session_command = "start-newm",
-        .load = load
+        .load = load,
+        .eval = eval
     };
-    return newm_main(argc, argv, &frontend);
+    int status = newm_main(argc, argv, &frontend);
+    if(current) unref_state(current);
+    return status;
 }

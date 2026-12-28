@@ -12,6 +12,7 @@ lua = dependency('lua', 'lua5.4', 'lua5.5', version: '>=5.4')
 
 config_dir = get_option('datadir') / 'newm-lua'
 install_data('config/config.lua', install_dir: config_dir)
+install_data('types/newm.lua', install_dir: config_dir / 'types')
 
 newm_lua = executable(
 	'start-newm',

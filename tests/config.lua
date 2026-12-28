@@ -4,6 +4,13 @@ anim_time = .1
 panels = { lock = { cmd = "true" }, launcher = { cmd = "true" } }
 launcher = { shortcuts = { { "One", "one" }, { "Two", "two" } } }
 
+local events = {}
+newm.on("idle", function(event) table.insert(events, event) end)
+newm.on("outputs", function() table.insert(events, newm.outputs()[1].name) end)
+newm.cancel(newm.after(0, function() error("not to be called") end))
+assert(not pcall(newm.on, "nonsense", print))
+assert(select(2, pcall(newm.sleep, 1)):find("only possible in functions", 1, true))
+
 key_bindings = function(layout)
     assert(layout == newm and require("newm") == newm)
     return { { "L-x", function() end }, { "L-y", function() error("not to be called") end } }
@@ -31,6 +38,21 @@ on_startup = function()
     for line in io.popen("grep -E 'Sig(Blk|Ign)' /proc/self/status"):lines() do
         assert(tonumber(line:match("%x+$"), 16) & 0x5002 == 0, line)
     end
+
+    local before = os.clock()
+    newm.sleep(.1)
+    local output, status = newm.exec("echo hello; exit 3")
+    assert(output == "hello\n" and status == 3)
+    local given
+    newm.exec("echo callback", function(text) given = text end)
+    while not given do newm.sleep(.01) end
+    assert(given == "callback\n" and os.clock() - before < .1)
+    assert(select(2, pcall(function() newm.sleep(.01) error("after waiting") end)):find("after waiting", 1, true))
+
+    newm.set { focus = { width = 5 } }
+    output, status = newm.exec("newmctl -p eval 'anim_time * 10'; newmctl -p eval 'answer = module == nil and 7' && newmctl -p eval 'answer'; newmctl -p eval 'nonsense('")
+    assert(output:gsub("%s", "") == "17" and status == 1, output)
+    assert(newm.exec("newmctl config | grep focus.width"):find("5"))
 
     print("STARTED")
     newm.update_config()

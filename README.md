@@ -2,7 +2,10 @@
 
 A Wayland compositor which arranges your windows on an endless wall instead of on numbered workspaces. You move around on it, zoom out to see more, and zoom in to focus. It is made for laptops and touchpads, and works just as well with the keyboard.
 
-![Overview of the wall with three blocks of windows](https://github.com/CRAG666/newm-next-core/blob/main/doc/images/blocks.jpg?raw=true)
+| | |
+|---|---|
+| ![Desktop with awww as wallpaper and widgets made with Quickshell](https://github.com/CRAG666/newm-next-core/blob/main/doc/images/desktop.jpg?raw=true) | ![Tiled windows](https://github.com/CRAG666/newm-next-core/blob/main/doc/images/windows.jpg?raw=true) |
+| ![Overview of the wall with two blocks of windows](https://github.com/CRAG666/newm-next-core/blob/main/doc/images/blocks.jpg?raw=true) | ![Switching windows with a launcher made with Quickshell](https://github.com/CRAG666/newm-next-core/blob/main/doc/images/window-switcher.jpg?raw=true) |
 
 This is newm with its configuration in Lua. newm itself is written in C and lives in [newm-next-core](https://github.com/CRAG666/newm-next-core), this repository only embeds Lua to read `config.lua`. The same with Python: [newm-next-py](https://github.com/CRAG666/newm-next-py).
 
@@ -30,6 +33,7 @@ There is a package list for Arch Linux and its derivatives. On other distributio
 | `~/.local/bin/`                                     | `start-newm`, `newmctl`, `newm-panel` and `newm-lua-update` |
 | `/usr/share/wayland-sessions/newm-lua-user.desktop` | The entry on the login screen                             |
 | `~/.cache/newm/newm_log`                            | The log, the one of the previous run is `newm_log.old`    |
+| `~/.cache/newm/shaders`                             | Compiled shaders, only with NVIDIA. Can be deleted        |
 
 `newm-lua-update` updates, `./install.sh uninstall` removes everything but the configuration, the logs and the system packages.
 
@@ -91,12 +95,21 @@ key_bindings = {
 }
 ```
 
-Global variables are the options, `newm.<action>` calls into newm. `newm.backlight { .. }` and `newm.wob(command)` control the brightness and show a bar while doing so, see [config.lua](./config/config.lua).
+Global variables are the options, `newm.<action>` calls into newm. The file is a program: it can react to events, wait for other programs without blocking anything, change options while running, and arrange windows with layouts of your own:
+
+```lua
+newm.on("window_open", function(window)
+    if window.app_id == "mpv" then newm.toggle_fullscreen(true) end
+end)
+```
+
+See [scripting](https://github.com/CRAG666/newm-next-core/blob/main/doc/scripting.md), also for completion in your editor. `newm.backlight { .. }` and `newm.wob(command)` control the brightness and show a bar while doing so, see [config.lua](./config/config.lua).
 
 `Super+Shift+c` or `newmctl update-config` applies changes. If there is an error the previous configuration stays in use.
 
 - [All options](https://github.com/CRAG666/newm-next-core/blob/main/doc/config.md)
 - [All actions](https://github.com/CRAG666/newm-next-core/blob/main/doc/actions.md)
+- [Agents](https://github.com/CRAG666/newm-next-core/blob/main/doc/agents.md): let Claude Code and others see and use the desktop
 - [Look and feel](https://github.com/CRAG666/newm-next-core/blob/main/doc/look_and_feel.md), [blocks](https://github.com/CRAG666/newm-next-core/blob/main/doc/blocks.md), [desktop shell](https://github.com/CRAG666/newm-next-core/blob/main/shell/README.md), [your own lock screen, launcher or bar](https://github.com/CRAG666/newm-next-core/blob/main/doc/components.md), [tips and tricks](https://github.com/CRAG666/newm-next-core/blob/main/doc/tips_and_tricks.md)
 
 ## Troubleshooting

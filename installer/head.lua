@@ -2,9 +2,8 @@
 -- All options are explained in doc/config.md of newm-next-core, all actions in doc/actions.md.
 -- Super+Shift+C applies changes.
 local terminal = "@TERMINAL@"
-local terminal_run = "@TERMINAL_RUN@" -- .. followed by the command to run in it
 
-pywm = {
+wm = {
     enable_xwayland = true,
     xkb_layout = "@XKB_LAYOUT@",
     xkb_variant = "@XKB_VARIANT@",
@@ -64,10 +63,15 @@ local function bind(keys, action)
     table.insert(key_bindings, { keys, action })
 end
 
-local directions = { { "h", "Left", -1, 0 }, { "j", "Down", 0, 1 }, { "k", "Up", 0, -1 }, { "l", "Right", 1, 0 } }
+local directions = {
+    { keys = { "h", "Left" }, di = -1, dj = 0 },
+    { keys = { "j", "Down" }, di = 0, dj = 1 },
+    { keys = { "k", "Up" }, di = 0, dj = -1 },
+    { keys = { "l", "Right" }, di = 1, dj = 0 },
+}
 for _, direction in ipairs(directions) do
-    local letter, arrow, di, dj = table.unpack(direction)
-    for _, key in ipairs { letter, arrow } do
+    local di, dj = direction.di, direction.dj
+    for _, key in ipairs(direction.keys) do
         bind("L-" .. key, function() newm.move(di, dj) end)
         bind("L-S-" .. key, function() newm.move_focused_view(di, dj) end)
         bind("L-C-" .. key, function() newm.resize_focused_view(di, dj) end)
