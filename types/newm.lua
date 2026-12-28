@@ -20,10 +20,15 @@
 ---@field tiled boolean
 ---@field workspace integer
 ---@field block? integer
+---@field block_name? string
 ---@field i number Column, or position in tiles if floating
 ---@field j number Row, or position in tiles if floating
 ---@field w number In tiles, or in pixels if floating
 ---@field h number In tiles, or in pixels if floating
+---@field marks string[]
+---@field scratchpad boolean Belongs to the scratchpad
+---@field hidden boolean In there right now
+---@field pinned? "left"|"right"
 
 ---@class newm.place What `newm.arrange` changes, a window as given by `newm.views` is one as well
 ---@field id integer
@@ -83,8 +88,11 @@
 ---@field name? string Connector, `"<make> <model> <serial>"` or `"*"`, see `newm.outputs()`. The last one which matches counts
 ---@field mode? string `"2560x1440@165Hz"`, instead of `width`, `height` and `mHz`
 ---@field adaptive_sync? boolean Variable refresh rate, if the output is able to. Default `false`
+---@field icc? string Path of a color profile of this output
+---@field supersample? number Clients draw larger by this factor (up to 4) and are scaled down. Default `1`
+---@field low_latency? boolean Wait before drawing until shortly before the next refresh. Default `false`
 ---@field enabled? boolean
----@field scale? number HiDPI scale of output. Default `1.0`
+---@field scale? number HiDPI scale of output, by default according to the size of its pixels
 ---@field width? integer Output width (or zero to use preferred). Default `0`
 ---@field height? integer Output height (or zero to use preferred). Default `0`
 ---@field mHz? integer Output refresh rate in milli Hertz (or zero to use preferred). Default `0`
@@ -205,6 +213,17 @@
 ---@field label? "left"|"center"|"right" Position of the name, `'left'`, `'center'` or `'right'`. Default `center`
 ---@field font? string Font of the name. Default `Inter'`, `17`
 ---@field font_size? number Font of the name. Default `Inter'`, `17`
+
+---@class newm.scratchpad
+---@field w? number Size of windows moved there, as part of the screen. Floating ones keep theirs. Default `.6`
+---@field h? number Default `.7`
+---@field minimize? boolean Windows minimizing themselves go there. Default `false`
+
+---@class newm.jump
+---@field keys? string Keys for the labels, at least two. Default `asdfghjkl`
+---@field color? newm.color Default `#19CEEBF0`
+---@field font? string Default `Inter`
+---@field font_size? number Default `28`
 
 ---@class newm.gestures.c
 ---@field enabled? boolean Enable c gestures. Default `true`
@@ -345,6 +364,8 @@
 ---@field view? newm.view
 ---@field focus? newm.focus
 ---@field blocks? newm.blocks
+---@field scratchpad? newm.scratchpad
+---@field jump? newm.jump
 ---@field gestures? newm.gestures
 ---@field gesture_bindings? newm.gesture_bindings
 ---@field grid? newm.grid
@@ -443,6 +464,10 @@ function newm.color_block(color) end
 
 function newm.dissolve_focused_block() end
 
+---What this key binding does
+---@param keys string As in key_bindings
+function newm.press_binding(keys) end
+
 ---Tell the desktop shell, returns whether there is one
 ---@param name string
 ---@param argument? any
@@ -464,6 +489,10 @@ function newm.find_focused_view() end
 ---@return newm.window[]
 function newm.floats(workspace) end
 
+---The window with this mark
+---@param name string
+function newm.focus_mark(name) end
+
 ---@param window newm.window|integer
 function newm.focus_view(window) end
 
@@ -481,9 +510,19 @@ function newm.group_focused_view() end
 ---@return boolean
 function newm.is_locked() end
 
+---Type the label of a window to focus it, by default those on the screens
+---@param which? "all"|"tiled"|"floating"|"scratchpad"|(newm.window|integer)[]
+---@param everywhere? boolean `false`: Only this workspace
+function newm.jump(which, everywhere) end
+
 ---The same, closing the launcher
 ---@param command string
 function newm.launch_app(command) end
+
+---Give it a name, by default the focused one. Another window loses it
+---@param name string
+---@param window? newm.window|integer
+function newm.mark(name, window) end
 
 ---With the next one in this direction
 ---@param di integer
@@ -503,6 +542,10 @@ function newm.move_focused_view(di, dj) end
 ---Next of the windows on top of each other
 ---@param delta? integer
 function newm.move_in_stack(delta) end
+
+---Hide it, by default the focused one
+---@param window? newm.window|integer
+function newm.move_to_scratchpad(window) end
 
 ---Next window, by default of this workspace only
 ---@param delta? integer
@@ -532,6 +575,10 @@ function newm.pactl_volume(sink, change, display) end
 ---@return newm.window[]
 function newm.panels(workspace) end
 
+---Keep it at this edge of the screen, the same once more puts it back onto the wall
+---@param side "left"|"right"
+function newm.pin_focused_view(side) end
+
 ---Resize it, or merge its block with the next one from afar
 ---@param di integer
 ---@param dj integer
@@ -560,6 +607,19 @@ function newm.toggle_focused_view_floating() end
 ---Without argument the opposite of what it is
 ---@param on? boolean
 function newm.toggle_fullscreen(on) end
+
+---@param name string
+---@param window? newm.window|integer
+function newm.toggle_mark(name, window) end
+
+---Show this one or hide it, by default the one which is focused or the next one
+---@param window? newm.window|integer
+function newm.toggle_scratchpad(window) end
+
+---Remove a mark, or without a name all those of a window
+---@param name? string
+---@param window? newm.window|integer
+function newm.unmark(name, window) end
 
 ---All windows
 ---@param only_workspace? boolean
@@ -647,6 +707,10 @@ view = {}
 focus = {}
 ---@type newm.blocks
 blocks = {}
+---@type newm.scratchpad
+scratchpad = {}
+---@type newm.jump
+jump = {}
 ---@type newm.gestures
 gestures = {}
 ---@type newm.gesture_bindings
