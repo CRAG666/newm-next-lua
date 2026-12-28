@@ -9,6 +9,7 @@ newm.on("idle", function(event) table.insert(events, event) end)
 newm.on("outputs", function() table.insert(events, newm.outputs()[1].name) end)
 newm.cancel(newm.after(0, function() error("not to be called") end))
 assert(not pcall(newm.on, "nonsense", print))
+assert(#newm.outputs() <= 1)
 assert(select(2, pcall(newm.sleep, 1)):find("only possible in functions", 1, true))
 
 key_bindings = function(layout)

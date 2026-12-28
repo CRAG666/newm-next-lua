@@ -4,7 +4,7 @@
 
 ---@alias newm.color string|number[] `"#RRGGBB"`, `"#RRGGBBAA"` or `{ r, g, b, a }` from 0 to 1
 ---@alias newm.idle "active"|"idle"|"idle-lock"|"idle-presuspend"|"idle-suspend"|"lock"|"sleep"|"wakeup"
----@alias newm.event "window_open"|"window_close"|"window_focus"|"window_title"|"outputs"|"lock"|"unlock"|"idle"
+---@alias newm.event "window_open"|"window_close"|"window_focus"|"window_title"|"window_urgent"|"fullscreen"|"outputs"|"lid"|"lock"|"unlock"|"idle"
 ---@alias newm.display newm.wob_object|fun(value: number)
 
 ---@class newm.binding
@@ -48,6 +48,7 @@
 
 ---@class newm.screen
 ---@field name string
+---@field description string `"<make> <model> <serial>"`
 ---@field x integer
 ---@field y integer
 ---@field width integer
@@ -68,7 +69,7 @@
 
 ---@class newm.rules
 ---@field float? boolean
----@field float_size? number[]|false Pixels
+---@field float_size? number[]|false Pixels, or up to 1 a part of the output
 ---@field float_pos? number[] Center, from 0 to 1
 ---@field opacity? number
 ---@field shadow? boolean
@@ -79,7 +80,9 @@
 ---@field anim? boolean
 
 ---@class newm.output
----@field name? string Name of output to attach config to actual output
+---@field name? string Connector, `"<make> <model> <serial>"` or `"*"`, see `newm.outputs()`. The last one which matches counts
+---@field mode? string `"2560x1440@165Hz"`, instead of `width`, `height` and `mHz`
+---@field adaptive_sync? boolean Variable refresh rate, if the output is able to. Default `false`
 ---@field enabled? boolean
 ---@field scale? number HiDPI scale of output. Default `1.0`
 ---@field width? integer Output width (or zero to use preferred). Default `0`
@@ -90,6 +93,14 @@
 ---@field transform? integer Rotation of the screen (see Config: Transform below this section). Default `0`
 ---@field anim? boolean Enable or disable most animations on this output (useful for virtual outputs). Default `true`
 ---@field background? newm.output.background
+
+---@class newm.pointer
+---@field accel_profile? "flat"|"adaptive"
+---@field accel_speed? number From -1 to 1
+---@field natural_scroll? boolean
+---@field tap_to_click? boolean
+---@field middle_emulation? boolean Both buttons are the middle one
+---@field disable_while_typing? boolean
 
 ---@class newm.wm
 ---@field enable_xwayland? boolean X11 programs, `Xwayland` is started with the first and ends after the last one. Default `true`
@@ -102,7 +113,10 @@
 ---@field xcursor_theme? string `XCursor` theme (if not set, read from; if set, exported to `XCURSOR_THEME`)
 ---@field xcursor_size? number `XCursor` size (if not set, read from; if set, exported to `XCURSOR_SIZE`). Default `24`
 ---@field tap_to_click? boolean On touchpads use tap for click enter. Default `true`
----@field natural_scroll? boolean On touchpads use natural scrolling enter. Default `true`
+---@field natural_scroll? boolean On touchpads and mice use natural scrolling. Default `true`
+---@field touchpad? newm.pointer Settings just for touchpads
+---@field mouse? newm.pointer The same for everything else moving the pointer
+---@field hide_cursor_while_typing? boolean Hide the cursor when a key is pressed until it is moved. Default `false`
 ---@field focus_follows_mouse? boolean `Focus` window upon mouse enter. Default `true`
 ---@field focus_on_enter_only? boolean
 ---@field constrain_popups_to_toplevel? boolean Try to keep popups contrained within their window. Default `false`
@@ -349,7 +363,8 @@ newm = {}
 ---@param event newm.event
 ---@param callback fun(argument: any)
 ---@return integer id For `newm.cancel`
----@overload fun(event: "window_open"|"window_close"|"window_focus"|"window_title", callback: fun(window: newm.window)): integer
+---@overload fun(event: "window_open"|"window_close"|"window_focus"|"window_title"|"window_urgent", callback: fun(window: newm.window)): integer
+---@overload fun(event: "fullscreen"|"lid", callback: fun(on: boolean)): integer
 ---@overload fun(event: "outputs"|"lock"|"unlock", callback: fun()): integer
 ---@overload fun(event: "idle", callback: fun(event: newm.idle)): integer
 function newm.on(event, callback) end
@@ -383,6 +398,10 @@ function newm.sleep(seconds) end
 ---@return string output
 ---@return integer status
 function newm.exec(command, callback) end
+
+---Neither dim, lock nor suspend, also for swayidle and the like
+---@param on? boolean Default `true`
+function newm.inhibit_idle(on) end
 
 ---Changes options, until the configuration is loaded again
 ---@param options newm.options
