@@ -221,9 +221,11 @@
 
 ---@class newm.jump
 ---@field keys? string Keys for the labels, at least two. Default `asdfghjkl`
----@field color? newm.color Default `#19CEEBF0`
+---@field color? newm.color `#00000000` for nothing but the text. Default `#19CEEBF0`
+---@field text_color? newm.color By default dark or white, whichever is readable on `color`
 ---@field font? string Default `Inter`
 ---@field font_size? number Default `28`
+---@field radius? number Radius of the corners (pixels), `0` for none. By default as round as possible
 
 ---@class newm.gestures.c
 ---@field enabled? boolean Enable c gestures. Default `true`
