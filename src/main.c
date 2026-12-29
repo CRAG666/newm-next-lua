@@ -120,8 +120,11 @@ static bool read_name(const char* path, int line, char name[static NAME_LENGTH])
     while(file && line > 0 && getline(&code, &capacity, file) > 0) line--;
     if(file && !line && code){
         const char* keyword = strstr(code, "function");
-        found = (keyword && sscanf(keyword, "function %63[A-Za-z0-9_.:]", name) == 1) ||
-            sscanf(code, " local %63[A-Za-z0-9_] = function", name) == 1 || sscanf(code, " %63[A-Za-z0-9_.] = function", name) == 1;
+        int end = 0;
+        found = keyword && sscanf(keyword, "function %63[A-Za-z0-9_.:]", name) == 1;
+        if(!found) sscanf(code, " local %63[A-Za-z0-9_] = function%n", name, &end);
+        if(!found && !end) sscanf(code, " %63[A-Za-z0-9_.] = function%n", name, &end);
+        found = found || end;
     }
     free(code);
     if(file) fclose(file);

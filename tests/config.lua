@@ -17,7 +17,8 @@ assert(select(2, pcall(newm.sleep, 1)):find("only possible in functions", 1, tru
 key_bindings = function(layout)
     assert(layout == newm and require("newm") == newm)
     return { { "L-x", function() end }, { "L-y", function() error("not to be called") end },
-        { "L-z", function(callback, x, y) callback(x + y) end, keep, 40, 2 }, { "L-w", keep, { a = 1 } }, { "L-h", newm.move, -1, 0 } }
+        { "L-z", function(callback, x, y) callback(x + y) end, keep, 40, 2 }, { "L-w", keep, { a = 1 } }, { "L-h", newm.move, -1, 0 }, { "L-v",
+        function() end, "alone" } }
 end
 
 on_startup = function()
@@ -62,7 +63,7 @@ on_startup = function()
     newm.press_binding("L-z")
     assert(pressed == 42)
     local binds = newm.exec("newmctl -p binds")
-    assert(binds:find("move -1 0", 1, true) and binds:find("config.lua:%d+ keep 40 2") and binds:find('keep {"a":1}', 1, true), binds)
+    assert(binds:find("move -1 0", 1, true) and binds:find("config.lua:%d+ keep 40 2") and binds:find("config.lua:%d+ alone") and binds:find('keep {"a":1}', 1, true), binds)
     newm.update_config()
 end
 
