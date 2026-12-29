@@ -9,6 +9,7 @@
 #include <newm/newm.h>
 
 #define MAX_DEPTH 32
+#define NAME_LENGTH 64
 #define OBJECT "newm.object"
 
 /*
@@ -20,6 +21,7 @@ struct state {
 };
 
 static struct state* current; // For eval
+static const char names_key; // Of the registry: Names of functions by where they are defined
 static const char config_key; // Of the registry: Where the file defines its variables
 
 struct function {
@@ -109,6 +111,51 @@ static void destroy_function(void* data){
 
 static int call_action(lua_State* L);
 
+/* As in the line defining it, Lua itself does not know */
+static bool read_name(const char* path, int line, char name[static NAME_LENGTH]){
+    FILE* file = fopen(path, "re");
+    char* code = NULL;
+    size_t capacity = 0;
+    bool found = false;
+    while(file && line > 0 && getline(&code, &capacity, file) > 0) line--;
+    if(file && !line && code){
+        const char* keyword = strstr(code, "function");
+        found = (keyword && sscanf(keyword, "function %63[A-Za-z0-9_.:]", name) == 1) ||
+            sscanf(code, " local %63[A-Za-z0-9_] = function", name) == 1 || sscanf(code, " %63[A-Za-z0-9_.] = function", name) == 1;
+    }
+    free(code);
+    if(file) fclose(file);
+    return found;
+}
+
+/* Name, or else file and line. The file is read once for each function */
+static char* describe_function(lua_State* L, const lua_Debug* where){
+    char description[LUA_IDSIZE + 16];
+    lua_rawgetp(L, LUA_REGISTRYINDEX, &names_key);
+    if(lua_isnil(L, -1)){
+        lua_pop(L, 1);
+        lua_newtable(L);
+        lua_pushvalue(L, -1);
+        lua_rawsetp(L, LUA_REGISTRYINDEX, &names_key);
+    }
+    lua_pushfstring(L, "%s:%d", where->source, where->linedefined);
+    lua_pushvalue(L, -1);
+    if(lua_rawget(L, -3) != LUA_TSTRING){
+        char name[NAME_LENGTH];
+        const char* base = strrchr(where->short_src, '/');
+        if(where->source[0] == '@' && read_name(where->source + 1, where->linedefined, name)) snprintf(description, sizeof(description), "%s", name);
+        else snprintf(description, sizeof(description), "%s:%d", base ? base + 1 : where->short_src, where->linedefined);
+        lua_pop(L, 1);
+        lua_pushstring(L, description);
+        lua_pushvalue(L, -2);
+        lua_pushvalue(L, -2);
+        lua_rawset(L, -5);
+    }
+    char* copy = strdup(lua_tostring(L, -1));
+    lua_pop(L, 3);
+    return copy;
+}
+
 static struct newm_value* to_function(lua_State* L, int index){
     struct function* function = malloc(sizeof(struct function));
     if(!function) abort();
@@ -125,9 +172,7 @@ static struct newm_value* to_function(lua_State* L, int index){
         value->function.name = strdup(lua_tostring(L, -1));
         lua_pop(L, 2);
     }else if(lua_getinfo(L, ">S", &where)){
-        size_t size = strlen(where.short_src) + 16;
-        value->function.name = malloc(size);
-        if(value->function.name) snprintf(value->function.name, size, "%s:%d", where.short_src, where.linedefined);
+        value->function.name = describe_function(L, &where);
     }
     return value;
 }
@@ -231,6 +276,10 @@ static void push_value(lua_State* L, const struct newm_value* value){
         break;
     case NEWM_LAYOUT:
         lua_getglobal(L, "newm");
+        break;
+    case NEWM_FUNCTION:
+        if(value->function.call == call_function) lua_rawgeti(L, LUA_REGISTRYINDEX, ((struct function*)value->function.data)->ref);
+        else lua_pushnil(L);
         break;
     default:
         lua_pushnil(L);

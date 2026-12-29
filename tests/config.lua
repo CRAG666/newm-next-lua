@@ -4,6 +4,8 @@ anim_time = .1
 panels = { lock = { cmd = "true" }, launcher = { cmd = "true" } }
 launcher = { shortcuts = { { "One", "one" }, { "Two", "two" } } }
 
+local pressed
+local function keep(sum) pressed = sum end
 local events = {}
 newm.on("idle", function(event) table.insert(events, event) end)
 newm.on("outputs", function() table.insert(events, newm.outputs()[1].name) end)
@@ -14,7 +16,8 @@ assert(select(2, pcall(newm.sleep, 1)):find("only possible in functions", 1, tru
 
 key_bindings = function(layout)
     assert(layout == newm and require("newm") == newm)
-    return { { "L-x", function() end }, { "L-y", function() error("not to be called") end } }
+    return { { "L-x", function() end }, { "L-y", function() error("not to be called") end },
+        { "L-z", function(callback, x, y) callback(x + y) end, keep, 40, 2 }, { "L-w", keep, { a = 1 } }, { "L-h", newm.move, -1, 0 } }
 end
 
 on_startup = function()
@@ -56,6 +59,10 @@ on_startup = function()
     assert(newm.exec("newmctl config | grep focus.width"):find("5"))
 
     print("STARTED")
+    newm.press_binding("L-z")
+    assert(pressed == 42)
+    local binds = newm.exec("newmctl -p binds")
+    assert(binds:find("move -1 0", 1, true) and binds:find("config.lua:%d+ keep 40 2") and binds:find('keep {"a":1}', 1, true), binds)
     newm.update_config()
 end
 

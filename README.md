@@ -92,8 +92,8 @@ outputs = {
 anim_curve = "jelly"
 
 key_bindings = {
-    { "L-Return", function() newm.spawn("foot") end },
-    { "L-Left", function() newm.move(-1, 0) end },
+    { "L-Return", newm.spawn, "foot" },
+    { "L-Left", newm.move, -1, 0 },
     { "L-f", newm.toggle_fullscreen },
 }
 ```

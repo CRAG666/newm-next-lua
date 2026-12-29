@@ -9,7 +9,8 @@
 
 ---@class newm.binding
 ---@field [1] string Keys: `"L-S-Return"`, L is Super, A is Alt, C is Ctrl, S is Shift. `"L-w h"` one after the other
----@field [2] fun()
+---@field [2] function
+---@field [3]? any Arguments of the function, any number of them
 
 ---@class newm.window
 ---@field id integer
@@ -659,7 +660,7 @@ outputs = nil
 ---see possible keys below
 ---@type newm.wm
 wm = nil
----List of `(keys, function)`, or a function getting the layout and returning it. See the actions and the default configuration
+---List of `(keys, function)`, possibly followed by the arguments, or a function getting the layout and returning it. See the actions and the default configuration
 ---@type newm.binding[]|table<string, function>|fun(): newm.binding[]
 key_bindings = nil
 ---Function called when the compositor has started, to run something use `spawn`, see actions
