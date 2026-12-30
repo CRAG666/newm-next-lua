@@ -9,6 +9,8 @@ A Wayland compositor which arranges your windows on an endless wall instead of o
 
 This is newm with its configuration in Lua. newm itself is written in C and lives in [newm-next-core](https://github.com/CRAG666/newm-next-core), this repository only embeds Lua to read `config.lua`. The same with Python: [newm-next-py](https://github.com/CRAG666/newm-next-py).
 
+How much CPU, memory and GPU it needs: [resource use](https://github.com/CRAG666/newm-next-core#resource-use).
+
 ## Install
 
 Needs `newm-next-core` next to this directory (or its path in `NEWM_CORE`). As your user:
