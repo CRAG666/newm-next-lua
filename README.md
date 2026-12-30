@@ -108,7 +108,7 @@ newm.on("window_open", function(window)
 end)
 ```
 
-See [scripting](https://github.com/CRAG666/newm-next-core/blob/main/doc/scripting.md), also for completion in your editor. `newm.backlight { .. }` and `newm.wob(command)` control the brightness and show a bar while doing so, see [config.lua](./config/config.lua).
+See [scripting](https://github.com/CRAG666/newm-next-core/blob/main/doc/scripting.md). If your editor warns about global variables, [set up lua-language-server](https://github.com/CRAG666/newm-next-core/blob/main/doc/scripting.md#in-the-editor), which then completes all options and actions as well. `newm.backlight { .. }` and `newm.wob(command)` control the brightness and show a bar while doing so, see [config.lua](./config/config.lua).
 
 `Super+Shift+c` or `newmctl update-config` applies changes. If there is an error the previous configuration stays in use.
 
